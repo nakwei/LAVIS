@@ -1,0 +1,54 @@
+# Hydra target is CPython 3.10.22 on Linux x86-64. The Open3D CPU wheel
+# for this target requires glibc 2.27 or newer.
+#
+# Install the matching CUDA 12.1 wheels separately before using this file.
+# python -m pip install --index-url https://download.pytorch.org/whl/cu121 \
+#   'torch==2.3.1+cu121' 'torchvision==0.18.1+cu121' 'torchaudio==2.3.1+cu121'
+# python -m pip install -r requirements-hydra.txt
+
+# Tests, configuration, image data, and runner
+pytest==9.2.0
+omegaconf==2.3.0
+# Keep the NumPy 1.x ABI for legacy OpenCV and Open3D wheels.
+numpy==1.26.4
+pandas==2.2.3
+Pillow==9.5.0
+PyYAML==6.0.2
+packaging==24.2
+tqdm==4.67.1
+iopath==0.1.10
+webdataset==0.2.86
+opencv-python-headless==4.5.5.64
+
+# InstructBLIP and legacy Hugging Face APIs
+timm==0.4.12
+fairscale==0.4.4
+transformers==4.33.2
+tokenizers==0.13.3
+sentencepiece==0.2.0
+protobuf==4.25.8
+# LAVIS imports CrossAttention from Diffusers. This Diffusers release still
+# imports cached_download, which Hugging Face Hub removed in 0.26.
+diffusers==0.16.0
+huggingface-hub==0.25.2
+peft==0.5.0
+accelerate==0.23.0
+einops==0.7.0
+
+# Dependencies loaded eagerly by LAVIS
+decord==0.6.0
+# LAVIS imports moviepy.editor, which MoviePy 2 removed.
+moviepy==1.0.3
+imageio==2.34.2
+imageio-ffmpeg==0.5.1
+# ULIP imports the open3d module. The original 0.13.0 pin has no CPython
+# 3.10 wheel. The CPU distribution supplies the same import.
+open3d-cpu==0.18.0
+h5py==3.11.0
+easydict==1.9
+ipython==8.18.1
+nltk==3.9.1
+spacy==3.7.5
+ftfy==6.2.3
+pycocoevalcap==1.2
+pycocotools==2.0.8
