@@ -20,6 +20,7 @@ model:
 
   # Q-Former
   num_query_token: 32
+  lambda_div: 0.0
 
   # T5
   t5_model: "google/flan-t5-xl"

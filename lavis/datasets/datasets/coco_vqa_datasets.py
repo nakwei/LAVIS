@@ -69,8 +69,13 @@ class COCOVQAInstructDataset(COCOVQADataset):
         return data
 
     def collater(self, samples):
+        text_outputs = [sample["text_output"] for sample in samples if sample is not None]
+
         data = super().collater(samples)
-        data['text_output'] = data['answer']
+        if data is None:
+            return None
+
+        data["text_output"] = text_outputs
         return data
 
     

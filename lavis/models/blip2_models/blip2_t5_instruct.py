@@ -54,6 +54,7 @@ class Blip2T5Instruct(Blip2Base):
         num_few_shot_examples=0,
         few_shot_prob=0,
         qformer_text_input=True,
+        lambda_div=0.0,
     ):
         """
         apply_lemmatizer: when set to True, postprocess predict_answers() result with lemmas.
@@ -115,6 +116,8 @@ class Blip2T5Instruct(Blip2Base):
 
         self.qformer_text_input = qformer_text_input
 
+        self.lambda_div = lambda_div
+
     def forward(self, samples):
         # print('-----------------')
         # print(samples["text_input"])
@@ -154,7 +157,29 @@ class Blip2T5Instruct(Blip2Base):
                 return_dict=True,
             )
 
-        inputs_t5 = self.t5_proj(query_output.last_hidden_state[:,:query_tokens.size(1),:])
+        # Extract the 32 Q-Former query representations
+        query_hidden = query_output.last_hidden_state[:, :query_tokens.size(1), :]
+
+        # Project them into the T5 embedding space
+        inputs_t5 = self.t5_proj(query_hidden)
+
+        # Normalize each query representation to unit length
+        query_normalized = torch.nn.functional.normalize(
+            query_hidden.float(), p=2, dim=-1
+        )
+
+        # Compute pairwise cosine similarities between queries
+        similarity = torch.matmul(
+            query_normalized, query_normalized.transpose(1, 2)
+        )
+
+        # Exclude self-similarities (diagonal entries)
+        num_queries = query_hidden.size(1)
+        mask = ~torch.eye(num_queries, dtype=torch.bool, device=query_hidden.device)
+
+        # Penalize squared similarity between different queries
+        diversity_loss = similarity[:, mask].square().mean()
+                
         atts_t5 = torch.ones(inputs_t5.size()[:-1], dtype=torch.long).to(image.device)
 
         fs_embeds, fs_atts = None, None
@@ -197,9 +222,14 @@ class Blip2T5Instruct(Blip2Base):
                 return_dict=True,
                 labels=targets,
             )
-            loss = outputs.loss
+            answer_loss = outputs.loss
+            loss = answer_loss + self.lambda_div * diversity_loss
 
-            return {"loss": loss}
+            return {
+                "loss": loss,
+                "answer_loss": answer_loss.detach(),
+                "diversity_loss": diversity_loss.detach(),
+            }
 
     def prepare_few_shot_embeds(self, samples):
         this_n_fs = random.choices(
@@ -754,6 +784,7 @@ class Blip2T5Instruct(Blip2Base):
         few_shot_prob = cfg.get("few_shot_prob", 0.0)
 
         qformer_text_input = cfg.get("qformer_text_input", True)
+        lambda_div = cfg.get("lambda_div", 0.0)
 
         model = cls(
             vit_model=vit_model,
@@ -771,6 +802,7 @@ class Blip2T5Instruct(Blip2Base):
             num_few_shot_examples=num_few_shot_examples,
             few_shot_prob=few_shot_prob,
             qformer_text_input=qformer_text_input,
+            lambda_div=lambda_div,
         )
 
         # if qformer_text_input:
